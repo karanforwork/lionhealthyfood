@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>🦁 Lion Healthy Food Game</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<style>
+
+body{
+margin:0;
+font-family:sans-serif;
+background:#000;
+color:white;
+text-align:center;
+overflow:hidden;
+}
+
+video,canvas{
+position:absolute;
+top:0;
+left:0;
+width:100%;
+height:100%;
+object-fit:cover;
+}
+
+#ui{
+position:absolute;
+top:10px;
+width:100%;
+display:flex;
+justify-content:space-between;
+padding:0 20px;
+font-size:28px;
+font-weight:bold;
+}
+
+#food{
+position:absolute;
+top:40%;
+left:50%;
+transform:translate(-50%,-50%);
+font-size:80px;
+}
+
+#choices{
+position:absolute;
+bottom:80px;
+width:100%;
+display:flex;
+justify-content:space-around;
+font-size:40px;
+}
+
+.choice{
+width:40%;
+padding:20px;
+border-radius:20px;
+}
+
+.left{
+background:#2ecc71;
+}
+
+.right{
+background:#e74c3c;
+}
+
+.sensor{
+position:absolute;
+bottom:150px;
+width:200px;
+height:200px;
+border-radius:50%;
+border:6px solid yellow;
+}
+
+#sensorL{
+left:10%;
+}
+
+#sensorR{
+right:10%;
+}
+
+</style>
+</head>
+
+<body>
+
+<video id="video" autoplay playsinline></video>
+<canvas id="canvas"></canvas>
+
+<div id="ui">
+<div id="time">⏱ 60</div>
+<div>🦁 Lion Food Game</div>
+<div id="score">Score:0</div>
+</div>
+
+<div id="food">🍜</div>
+
+<div id="choices">
+<div id="leftText" class="choice left">กินได้บ่อย</div>
+<div id="rightText" class="choice right">กินแต่น้อย</div>
+</div>
+
+<div id="sensorL" class="sensor"></div>
+<div id="sensorR" class="sensor"></div>
+
+<audio id="correct" src="https://assets.mixkit.co/sfx/preview/mixkit-game-bonus-reached-2065.mp3"></audio>
+<audio id="wrong" src="https://assets.mixkit.co/sfx/preview/mixkit-player-losing-or-failing-2042.mp3"></audio>
+
+<script>
+
+const foods=[
+{name:"🍎",type:"green"},
+{name:"🥦",type:"green"},
+{name:"🥕",type:"green"},
+{name:"🍌",type:"green"},
+{name:"🍚",type:"yellow"},
+{name:"🍜",type:"yellow"},
+{name:"🍗",type:"yellow"},
+{name:"🥪",type:"yellow"},
+{name:"🍟",type:"red"},
+{name:"🍕",type:"red"},
+{name:"🍔",type:"red"},
+{name:"🍩",type:"red"},
+{name:"🍉",type:"green"},
+{name:"🥬",type:"green"},
+{name:"🍞",type:"yellow"},
+{name:"🍠",type:"yellow"},
+{name:"🍰",type:"red"},
+{name:"🍫",type:"red"},
+{name:"🍍",type:"green"},
+{name:"🥗",type:"green"}
+]
+
+let score=0
+let time=60
+let current=null
+let cooldown=0
+
+function newFood(){
+
+current=foods[Math.floor(Math.random()*foods.length)]
+
+document.getElementById("food").innerText=current.name
+
+}
+
+newFood()
+
+setInterval(()=>{
+
+time--
+
+document.getElementById("time").innerText="⏱ "+time
+
+if(time<=0){
+
+alert("Game Over! Score:"+score)
+location.reload()
+
+}
+
+},1000)
+
+const video=document.getElementById("video")
+const canvas=document.getElementById("canvas")
+const ctx=canvas.getContext("2d")
+
+navigator.mediaDevices.getUserMedia({video:true}).then(stream=>{
+video.srcObject=stream
+})
+
+const hands=new Hands({
+locateFile:file=>{
+return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+}
+})
+
+hands.setOptions({
+maxNumHands:1,
+modelComplexity:1,
+minDetectionConfidence:0.7,
+minTrackingConfidence:0.7
+})
+
+hands.onResults(results=>{
+
+canvas.width=video.videoWidth
+canvas.height=video.videoHeight
+
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+if(!results.multiHandLandmarks) return
+
+const hand=results.multiHandLandmarks[0]
+
+const x=(1-hand[8].x)*canvas.width
+const y=hand[8].y*canvas.height
+
+ctx.beginPath()
+ctx.arc(x,y,20,0,Math.PI*2)
+ctx.fillStyle="yellow"
+ctx.fill()
+
+let now=Date.now()
+
+if(now<cooldown) return
+
+if(x<canvas.width*0.3){
+
+answer("left")
+cooldown=now+1200
+
+}
+
+if(x>canvas.width*0.7){
+
+answer("right")
+cooldown=now+1200
+
+}
+
+})
+
+function answer(side){
+
+let correct=false
+
+if(current.type=="green" && side=="left") correct=true
+if(current.type=="yellow" && side=="left") correct=true
+if(current.type=="red" && side=="right") correct=true
+
+if(correct){
+
+score++
+document.getElementById("correct").play()
+
+}else{
+
+document.getElementById("wrong").play()
+
+}
+
+document.getElementById("score").innerText="Score:"+score
+
+newFood()
+
+}
+
+const camera=new Camera(video,{
+onFrame:async()=>{
+await hands.send({image:video})
+},
+width:1280,
+height:720
+})
+
+camera.start()
+
+</script>
+
+</body>
+</html>
